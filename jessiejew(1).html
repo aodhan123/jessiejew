@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Jessiejew</title>
+  <style>
+    :root {
+      --green: #1f6f50;
+      --green-bright: #49bf7b;
+      --cream: #fff7db;
+      --ink: #17201c;
+      --pink: #ff6f9e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0e1713; font-family: Inter, ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font: inherit; -webkit-tap-highlight-color: transparent; }
+    body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+    canvas { touch-action: none; }
+
+    #game {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      image-rendering: pixelated;
+      background: #8fc6e8;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      color: white;
+      text-shadow: 0 2px 5px rgba(0,0,0,.6);
+      display: none;
+    }
+
+    .panel {
+      background: rgba(13, 29, 22, .83);
+      border: 2px solid rgba(255,255,255,.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,.24);
+      backdrop-filter: blur(6px);
+    }
+
+    #objective {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      border-radius: 14px;
+      padding: 12px 15px;
+      max-width: 330px;
+      font-weight: 750;
+      line-height: 1.25;
+    }
+
+    #loveWrap {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: min(320px, 38vw);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    #loveHeader {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 850;
+      margin-bottom: 7px;
+    }
+
+    #loveBar {
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.3);
+    }
+
+    #loveFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff4d82, #ff8eb4);
+      transition: width .35s cubic-bezier(.2,.9,.25,1.15);
+    }
+
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      opacity: .75;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: #fff;
+      box-shadow: 0 1px 4px #000;
+    }
+    #crosshair::before { width: 16px; height: 2px; top: 7px; left: 0; }
+    #crosshair::after { width: 2px; height: 16px; left: 7px; top: 0; }
+
+    #interactPrompt {
+      position: absolute;
+      left: 50%;
+      bottom: 54px;
+      transform: translateX(-50%);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 850;
+      opacity: 0;
+      transition: opacity .15s;
+      white-space: nowrap;
+    }
+
+    #dialogueToast {
+      position: absolute;
+      left: 50%;
+      top: 68%;
+      transform: translate(-50%, -50%) scale(.96);
+      width: min(620px, calc(100vw - 36px));
+      padding: 15px 18px;
+      border-radius: 16px;
+      opacity: 0;
+      transition: opacity .18s, transform .18s;
+      text-align: center;
+      font-size: clamp(16px, 2vw, 22px);
+      line-height: 1.3;
+    }
+    #dialogueToast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #dialogueName { color: #8cf0b6; font-weight: 900; margin-right: 6px; }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--cream);
+      background:
+        radial-gradient(circle at 50% 20%, rgba(71,151,113,.35), transparent 34%),
+        linear-gradient(160deg, #14241d, #08110d 70%);
+      z-index: 20;
+    }
+
+    .card {
+      width: min(700px, 100%);
+      border: 2px solid rgba(255,255,255,.18);
+      border-radius: 24px;
+      background: rgba(15, 32, 24, .92);
+      box-shadow: 0 28px 80px rgba(0,0,0,.48);
+      padding: clamp(25px, 5vw, 48px);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(48px, 10vw, 96px);
+      line-height: .95;
+      letter-spacing: -5px;
+      color: #fff7db;
+      text-shadow: 0 5px 0 #1c6d4d, 0 9px 20px rgba(0,0,0,.6);
+    }
+
+    .subtitle { margin: 0 0 26px; color: #b7d9c8; font-size: 18px; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 24px 0;
+    }
+    .controlBox {
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      padding: 12px;
+      color: #dcebe3;
+      font-weight: 700;
+    }
+    kbd {
+      display: inline-block;
+      min-width: 28px;
+      padding: 4px 7px;
+      margin-right: 4px;
+      border-radius: 6px;
+      color: #102019;
+      background: #fff8dc;
+      box-shadow: 0 3px 0 #b5b09e;
+      font-weight: 900;
+    }
+
+    .primaryButton, .choiceButton, .secondaryButton {
+      border: 0;
+      border-radius: 13px;
+      cursor: pointer;
+      font-weight: 900;
+      transition: transform .12s, filter .12s;
+      pointer-events: auto;
+    }
+    .primaryButton:hover, .choiceButton:hover, .secondaryButton:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .primaryButton:active, .choiceButton:active, .secondaryButton:active { transform: translateY(1px); }
+    .primaryButton { padding: 15px 28px; font-size: 20px; background: #56d78b; color: #102018; box-shadow: 0 6px 0 #24794b; }
+    .secondaryButton { padding: 12px 18px; background: #263c32; color: white; border: 1px solid rgba(255,255,255,.16); }
+
+    #conversation {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(transparent 35%, rgba(0,0,0,.7));
+      z-index: 12;
+    }
+
+    #conversationCard {
+      width: min(760px, 100%);
+      border-radius: 22px;
+      padding: 20px;
+      color: white;
+      background: rgba(13, 27, 21, .96);
+      border: 2px solid rgba(255,255,255,.16);
+      box-shadow: 0 20px 70px rgba(0,0,0,.5);
+    }
+    #alanLine { margin: 0 0 16px; font-size: clamp(18px, 2.5vw, 25px); font-weight: 750; line-height: 1.3; }
+    #alanLine strong { color: #8cf0b6; }
+    #choices { display: grid; gap: 9px; }
+    .choiceButton { text-align: left; padding: 13px 15px; background: #244839; color: white; border: 1px solid rgba(255,255,255,.13); }
+    .choiceButton:hover { background: #2d5a46; }
+
+    #pauseScreen, #endScreen { display: none; background: rgba(4, 9, 7, .82); backdrop-filter: blur(7px); }
+    #endScreen.lose { background: radial-gradient(circle, rgba(122,13,13,.35), rgba(20,0,0,.95)); }
+    #endScreen.win { background: radial-gradient(circle, rgba(255,82,139,.24), rgba(9,20,15,.96)); }
+    #endIcon { font-size: 72px; margin-bottom: 8px; }
+    #endTitle { font-size: clamp(38px, 8vw, 72px); margin: 0 0 8px; }
+    #endText { font-size: 18px; color: #d9e8df; margin: 0 0 24px; }
+
+    #flash {
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    #gunSilhouette {
+      position: fixed;
+      right: -260px;
+      bottom: -30px;
+      width: 300px;
+      height: 180px;
+      z-index: 25;
+      opacity: 0;
+      transform: rotate(-12deg);
+      transition: right .22s ease-out, opacity .15s;
+      pointer-events: none;
+    }
+    #gunSilhouette::before {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 20px;
+      width: 240px;
+      height: 66px;
+      background: #111;
+      border-radius: 14px 8px 5px 13px;
+      box-shadow: inset 0 -10px 0 #050505;
+    }
+    #gunSilhouette::after {
+      content: "";
+      position: absolute;
+      right: 38px;
+      top: 70px;
+      width: 60px;
+      height: 105px;
+      background: #111;
+      transform: skewX(-12deg);
+      border-radius: 4px 8px 12px 10px;
+    }
+    #gunSilhouette.show { right: -30px; opacity: 1; }
+
+
+
+    #mobileControls {
+      position: fixed;
+      inset: 0;
+      z-index: 11;
+      pointer-events: none;
+      display: none;
+    }
+
+    #lookZone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 62%;
+      height: 100%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joystickBase {
+      position: absolute;
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(25px, calc(env(safe-area-inset-bottom) + 15px));
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: rgba(7, 20, 15, .48);
+      border: 3px solid rgba(255,255,255,.32);
+      box-shadow: inset 0 0 25px rgba(255,255,255,.07), 0 8px 25px rgba(0,0,0,.25);
+      pointer-events: auto;
+      touch-action: none;
+      backdrop-filter: blur(4px);
+    }
+
+    #joystickKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(109, 230, 158, .82);
+      border: 3px solid rgba(255,255,255,.58);
+      box-shadow: 0 5px 15px rgba(0,0,0,.35);
+    }
+
+    #mobileInteract {
+      position: absolute;
+      right: max(24px, env(safe-area-inset-right));
+      bottom: max(27px, calc(env(safe-area-inset-bottom) + 17px));
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,.58);
+      background: rgba(73, 191, 123, .88);
+      color: #0c2117;
+      font-weight: 950;
+      font-size: 17px;
+      box-shadow: 0 8px 0 rgba(25,103,62,.84), 0 12px 25px rgba(0,0,0,.28);
+      pointer-events: auto;
+      touch-action: manipulation;
+      opacity: .42;
+      transition: opacity .15s, transform .12s;
+    }
+    #mobileInteract.ready { opacity: 1; animation: mobilePulse 1.25s infinite; }
+    #mobileInteract:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(25,103,62,.84); }
+
+    #mobilePause {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      border: 2px solid rgba(255,255,255,.28);
+      background: rgba(10, 25, 18, .7);
+      color: white;
+      font-size: 19px;
+      font-weight: 900;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    #mobileHint {
+      position: absolute;
+      left: 50%;
+      bottom: max(14px, calc(env(safe-area-inset-bottom) + 4px));
+      transform: translateX(-50%);
+      color: rgba(255,255,255,.78);
+      font-size: 12px;
+      font-weight: 800;
+      text-shadow: 0 2px 5px #000;
+      white-space: nowrap;
+    }
+
+    #rotateNotice {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      place-items: center;
+      padding: 30px;
+      text-align: center;
+      background: #0b1711;
+      color: white;
+    }
+    #rotateNotice .rotateIcon { font-size: 64px; display: block; margin-bottom: 12px; }
+
+    @keyframes mobilePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.055); }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      #mobileControls.active { display: block; }
+      #interactPrompt { display: none; }
+      #crosshair { opacity: .9; }
+      .primaryButton, .choiceButton, .secondaryButton { min-height: 50px; }
+      #conversation { padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+      #conversationCard { max-height: 72vh; overflow-y: auto; padding: 16px; }
+      .choiceButton { padding: 15px; }
+    }
+
+    @media (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 760px) {
+      #rotateNotice.show { display: grid; }
+    }
+
+    @media (max-width: 620px) {
+      .controls { grid-template-columns: 1fr; }
+      #objective { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); font-size: 11px; max-width: 185px; padding: 9px 10px; }
+      #loveWrap { top: max(10px, env(safe-area-inset-top)); bottom: auto; right: max(10px, env(safe-area-inset-right)); width: 185px; padding: 9px; }
+      #loveHeader { font-size: 12px; margin-bottom: 5px; }
+      #loveBar { height: 14px; }
+      #interactPrompt { bottom: 98px; }
+      #dialogueToast { top: 58%; font-size: 15px; padding: 12px 14px; }
+      .screen { padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+      .card { padding: 22px 18px; border-radius: 20px; }
+      h1 { letter-spacing: -3px; }
+      .subtitle { margin-bottom: 15px; font-size: 15px; }
+      .controls { margin: 15px 0; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="hud">
+    <div id="objective" class="panel">School yard objective: charm Alan without making the conversation painfully awkward.</div>
+    <div id="loveWrap" class="panel">
+      <div id="loveHeader"><span>Alan's love meter</span><span id="loveValue">0 / 100</span></div>
+      <div id="loveBar"><div id="loveFill"></div></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="interactPrompt" class="panel">Press E to talk</div>
+    <div id="dialogueToast" class="panel"><span id="dialogueName"></span><span id="dialogueText"></span></div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>Jessiejew</h1>
+      <p class="subtitle">A tiny first-person school-yard conversation game.</p>
+      <div class="controls" id="controlGuide">
+        <div class="controlBox" id="moveGuide"><kbd>WASD</kbd><br>Move around</div>
+        <div class="controlBox" id="lookGuide"><kbd>Mouse</kbd><br>Look around</div>
+        <div class="controlBox" id="talkGuide"><kbd>E</kbd><br>Talk to people</div>
+      </div>
+      <p style="color:#cfe3d7; line-height:1.5; margin:0 0 24px;">You are Jessica. Explore the concrete yard, meet everyone, and try to get Alan's love meter to 100.</p>
+      <button id="startBtn" class="primaryButton">Enter the school yard</button>
+    </div>
+  </div>
+
+  <div id="mobileControls" aria-hidden="true">
+    <div id="lookZone"></div>
+    <div id="joystickBase"><div id="joystickKnob"></div></div>
+    <button id="mobileInteract" aria-label="Interact">TALK</button>
+    <button id="mobilePause" aria-label="Pause">Ⅱ</button>
+    <div id="mobileHint">Left thumb: move · Right thumb: look</div>
+  </div>
+
+  <div id="rotateNotice">
+    <div>
+      <span class="rotateIcon">📱↻</span>
+      <h2 style="margin:0 0 8px;">Turn your phone sideways</h2>
+      <p style="margin:0; color:#bcd4c6;">Jessiejew plays best in landscape mode.</p>
+    </div>
+  </div>
+
+  <div id="conversation">
+    <div id="conversationCard">
+      <p id="alanLine"></p>
+      <div id="choices"></div>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="screen">
+    <div class="card">
+      <h2 style="font-size:48px; margin:0 0 10px;">Paused</h2>
+      <p class="subtitle">The yard is holding its breath.</p>
+      <button id="resumeBtn" class="primaryButton">Resume</button>
+      <button id="pauseRestartBtn" class="secondaryButton" style="margin-left:10px;">Restart</button>
+    </div>
+  </div>
+
+  <div id="endScreen" class="screen">
+    <div class="card">
+      <div id="endIcon">💥</div>
+      <h2 id="endTitle">Game over</h2>
+      <p id="endText"></p>
+      <button id="restartBtn" class="primaryButton">Play again</button>
+    </div>
+  </div>
+
+  <div id="gunSilhouette"></div>
+  <div id="flash"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const hud = document.getElementById('hud');
+      const menu = document.getElementById('menu');
+      const pauseScreen = document.getElementById('pauseScreen');
+      const conversation = document.getElementById('conversation');
+      const choicesEl = document.getElementById('choices');
+      const alanLine = document.getElementById('alanLine');
+      const interactPrompt = document.getElementById('interactPrompt');
+      const dialogueToast = document.getElementById('dialogueToast');
+      const dialogueName = document.getElementById('dialogueName');
+      const dialogueText = document.getElementById('dialogueText');
+      const loveFill = document.getElementById('loveFill');
+      const loveValue = document.getElementById('loveValue');
+      const endScreen = document.getElementById('endScreen');
+      const endIcon = document.getElementById('endIcon');
+      const endTitle = document.getElementById('endTitle');
+      const endText = document.getElementById('endText');
+      const flash = document.getElementById('flash');
+      const gunSilhouette = document.getElementById('gunSilhouette');
+      const mobileControls = document.getElementById('mobileControls');
+      const joystickBase = document.getElementById('joystickBase');
+      const joystickKnob = document.getElementById('joystickKnob');
+      const lookZone = document.getElementById('lookZone');
+      const mobileInteract = document.getElementById('mobileInteract');
+      const mobilePause = document.getElementById('mobilePause');
+      const rotateNotice = document.getElementById('rotateNotice');
+
+      const isTouchDevice = matchMedia('(hover: none), (pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+      const mobileMove = { forward: 0, strafe: 0 };
+      let joystickPointer = null;
+      let lookPointer = null;
+      let lookLastX = 0;
+      let lookLastY = 0;
+
+      const TAU = Math.PI * 2;
+      const FOV = Math.PI / 3;
+      const MAP_W = 24;
+      const MAP_H = 18;
+      const STEP = 2;
+      const keys = Object.create(null);
+      const zBuffer = [];
+
+      let state = 'menu';
+      let lastTime = performance.now();
+      let toastTimer = 0;
+      let love = 0;
+      let alanRound = 0;
+      let nearestNpc = null;
+      let missKennySpawned = false;
+      let missKennyTalkTimer = 0;
+      let footstepTimer = 0;
+      let audioContext = null;
+
+      const player = {
+        x: 12,
+        y: 14.2,
+        angle: -Math.PI / 2,
+        speed: 3.3,
+        radius: 0.23
+      };
+
+      const benches = [
+        { x: 5.0, y: 5.0, kind: 'green', scale: 1.2 },
+        { x: 18.5, y: 4.6, kind: 'green', scale: 1.15 },
+        { x: 7.4, y: 12.5, kind: 'wood', scale: 1.15 },
+        { x: 16.5, y: 11.8, kind: 'wood', scale: 1.2 },
+        { x: 11.7, y: 7.7, kind: 'green', scale: 1.0 }
+      ];
+
+      const benchColliders = benches.map(b => ({ x: b.x - .65, y: b.y - .22, w: 1.3, h: .44 }));
+
+      const npcs = [
+        {
+          id: 'aodhan', name: 'Aodhan', x: 4.1, y: 8.2, color: '#2f75d6', hair: '#3b2517', count: 0,
+          lines: [
+            "I'm honestly the funnest and coolest person in this whole yard.",
+            "People say I bring the energy. They're right, obviously.",
+            "Another day, another flawless Aodhan performance."
+          ]
+        },
+        {
+          id: 'filip', name: 'Filip', x: 8.3, y: 4.2, color: '#a456c7', hair: '#151515', count: 0,
+          lines: ["Shut the fuck up."]
+        },
+        {
+          id: 'jenson', name: 'Jenson', x: 16.2, y: 4.0, color: '#e9922f', hair: '#684018', count: 0,
+          lines: ["Omg omg omg."]
+        },
+        {
+          id: 'phillip', name: 'Phillip', x: 20.0, y: 9.5, color: '#c84040', hair: '#231a14', count: 0,
+          lines: ["Shut the fuck up Jessiejew."]
+        },
+        {
+          id: 'alan', name: 'Alan', x: 12.2, y: 7.0, color: '#3ca36b', hair: '#16110d', count: 0,
+          lines: []
+        }
+      ];
+
+      const missKenny = {
+        id: 'misskenny', name: 'Miss Kenny', x: 12, y: 15.8, color: '#4c7a8c', hair: '#7b4b27', active: false,
+        lines: ["Right guys, what are ya doin."]
+      };
+
+      const alanConversations = [
+        {
+          line: "Hey Jessica. School yard's a bit boring today. What should we do?",
+          choices: [
+            { text: "Let's walk around together and judge the benches.", type: 'good', reply: "That's weirdly specific. I love it." },
+            { text: "We could just chill here for a bit.", type: 'neutral', reply: "Yeah, that sounds nice." },
+            { text: "I have memorised your breathing pattern.", type: 'awkward' }
+          ]
+        },
+        {
+          line: "Be honest, what do you actually like about me?",
+          choices: [
+            { text: "You make ordinary days feel less ordinary.", type: 'good', reply: "Okay, that was genuinely lovely." },
+            { text: "You're pretty funny when you aren't trying.", type: 'neutral', reply: "I think that's a compliment? I'll take it." },
+            { text: "Your elbows have excellent symmetry.", type: 'awkward' }
+          ]
+        },
+        {
+          line: "If we had the whole afternoon free, where would we go?",
+          choices: [
+            { text: "Somewhere with food, music, and no homework.", type: 'good', reply: "Perfect answer. Absolutely perfect." },
+            { text: "Probably town. We can decide on the way.", type: 'neutral', reply: "Spontaneous. Not bad." },
+            { text: "A silent room with one chair.", type: 'awkward' }
+          ]
+        },
+        {
+          line: "Do you think we're a good couple?",
+          choices: [
+            { text: "Yeah. We actually listen to each other.", type: 'good', reply: "That's exactly why I think so too." },
+            { text: "Most of the time, yeah.", type: 'neutral', reply: "Honest. Fair enough." },
+            { text: "Statistically, until one of us vanishes.", type: 'awkward' }
+          ]
+        },
+        {
+          line: "Last question. What makes today good?",
+          choices: [
+            { text: "Getting to spend it with you.", type: 'good', reply: "Right, you've won me over completely." },
+            { text: "No rain and no double maths.", type: 'neutral', reply: "Both excellent points." },
+            { text: "The possibility that time is fake.", type: 'awkward' }
+          ]
+        },
+        {
+          line: "You've still got my attention. Say something nice.",
+          choices: [
+            { text: "I always feel more confident around you.", type: 'good', reply: "That's one of the nicest things you've said." },
+            { text: "Your hair looks good today.", type: 'neutral', reply: "Thanks. I did almost nothing to it." },
+            { text: "Your shadow follows you very obediently.", type: 'awkward' }
+          ]
+        }
+      ];
+
+      const spriteCache = new Map();
+
+      function resize() {
+        const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+        canvas.width = Math.max(640, Math.floor(innerWidth * scale));
+        canvas.height = Math.max(360, Math.floor(innerHeight * scale));
+        canvas.style.width = innerWidth + 'px';
+        canvas.style.height = innerHeight + 'px';
+      }
+      addEventListener('resize', resize);
+      resize();
+
+      function updateOrientationNotice() {
+        rotateNotice.classList.toggle('show', isTouchDevice && innerWidth < innerHeight && innerWidth <= 760 && state !== 'menu');
+      }
+      addEventListener('orientationchange', () => setTimeout(() => { resize(); updateOrientationNotice(); }, 120));
+      addEventListener('resize', updateOrientationNotice);
+
+      if (isTouchDevice) {
+        document.getElementById('moveGuide').innerHTML = '<strong>Left thumb</strong><br>Use the joystick';
+        document.getElementById('lookGuide').innerHTML = '<strong>Right thumb</strong><br>Swipe to look';
+        document.getElementById('talkGuide').innerHTML = '<strong>TALK</strong><br>Tap near a person';
+      }
+
+      function normaliseAngle(a) {
+        while (a > Math.PI) a -= TAU;
+        while (a < -Math.PI) a += TAU;
+        return a;
+      }
+
+      function makeNpcSprite(npc) {
+        const key = `npc-${npc.id}`;
+        if (spriteCache.has(key)) return spriteCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 330;
+        const g = c.getContext('2d');
+
+        g.clearRect(0, 0, c.width, c.height);
+        g.fillStyle = 'rgba(0,0,0,.22)';
+        g.beginPath();
+        g.ellipse(90, 310, 55, 13, 0, 0, TAU);
+        g.fill();
+
+        g.fillStyle = '#202523';
+        g.fillRect(55, 232, 28, 69);
+        g.fillRect(98, 232, 28, 69);
+        g.fillStyle = '#f0f2ef';
+        g.fillRect(48, 292, 42, 15);
+        g.fillRect(94, 292, 42, 15);
+
+        g.fillStyle = npc.color;
+        roundRect(g, 42, 130, 96, 110, 22);
+        g.fill();
+
+        g.fillStyle = '#f2c8a6';
+        roundRect(g, 20, 145, 28, 86, 14);
+        g.fill();
+        roundRect(g, 132, 145, 28, 86, 14);
+        g.fill();
+
+        g.fillStyle = '#f2c8a6';
+        g.beginPath();
+        g.arc(90, 83, 53, 0, TAU);
+        g.fill();
+
+        g.fillStyle = npc.hair;
+        g.beginPath();
+        g.arc(90, 70, 53, Math.PI, TAU);
+        g.lineTo(142, 94);
+        g.lineTo(135, 54);
+        g.lineTo(117, 35);
+        g.lineTo(72, 29);
+        g.lineTo(43, 48);
+        g.lineTo(37, 91);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = '#222';
+        g.beginPath(); g.arc(72, 86, 4, 0, TAU); g.fill();
+        g.beginPath(); g.arc(108, 86, 4, 0, TAU); g.fill();
+        g.strokeStyle = '#8e5c4c';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(90, 103, 16, .2, Math.PI - .2);
+        g.stroke();
+
+        g.font = '900 21px system-ui';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const nameW = Math.min(166, g.measureText(npc.name).width + 28);
+        g.fillStyle = 'rgba(8,19,14,.88)';
+        roundRect(g, 90 - nameW / 2, 4, nameW, 35, 10);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.fillText(npc.name, 90, 22);
+
+        spriteCache.set(key, c);
+        return c;
+      }
+
+      function makeBenchSprite(bench) {
+        const key = `bench-${bench.kind}`;
+        if (spriteCache.has(key)) return spriteCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = 300;
+        c.height = 190;
+        const g = c.getContext('2d');
+        const metal = bench.kind === 'green';
+        const seat = metal ? '#277754' : '#9a6338';
+        const dark = metal ? '#154d36' : '#5d3921';
+
+        g.fillStyle = 'rgba(0,0,0,.18)';
+        g.beginPath(); g.ellipse(150, 169, 120, 14, 0, 0, TAU); g.fill();
+        g.fillStyle = dark;
+        g.fillRect(45, 125, 15, 48);
+        g.fillRect(240, 125, 15, 48);
+        g.fillRect(67, 128, 13, 45);
+        g.fillRect(220, 128, 13, 45);
+        g.fillStyle = seat;
+        roundRect(g, 30, 95, 240, 38, 8); g.fill();
+        roundRect(g, 35, 42, 230, 28, 7); g.fill();
+        g.strokeStyle = dark;
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(48, 106); g.lineTo(48, 47);
+        g.moveTo(252, 106); g.lineTo(252, 47);
+        g.stroke();
+        if (!metal) {
+          g.strokeStyle = '#c68a50';
+          g.lineWidth = 3;
+          for (let i = 0; i < 5; i++) {
+            g.beginPath(); g.moveTo(45 + i * 48, 97); g.lineTo(45 + i * 48, 130); g.stroke();
+          }
+        }
+        spriteCache.set(key, c);
+        return c;
+      }
+
+      function roundRect(g, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        g.beginPath();
+        g.moveTo(x + rr, y);
+        g.arcTo(x + w, y, x + w, y + h, rr);
+        g.arcTo(x + w, y + h, x, y + h, rr);
+        g.arcTo(x, y + h, x, y, rr);
+        g.arcTo(x, y, x + w, y, rr);
+        g.closePath();
+      }
+
+      function isWall(x, y) {
+        return x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1;
+      }
+
+      function blocked(x, y) {
+        const r = player.radius;
+        if (isWall(x - r, y - r) || isWall(x + r, y - r) || isWall(x - r, y + r) || isWall(x + r, y + r)) return true;
+        for (const b of benchColliders) {
+          if (x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h) return true;
+        }
+        return false;
+      }
+
+      function castRay(angle) {
+        const dirX = Math.cos(angle);
+        const dirY = Math.sin(angle);
+        let mapX = Math.floor(player.x);
+        let mapY = Math.floor(player.y);
+
+        const deltaX = Math.abs(1 / (dirX || 1e-8));
+        const deltaY = Math.abs(1 / (dirY || 1e-8));
+        const stepX = dirX < 0 ? -1 : 1;
+        const stepY = dirY < 0 ? -1 : 1;
+        let sideX = dirX < 0 ? (player.x - mapX) * deltaX : (mapX + 1 - player.x) * deltaX;
+        let sideY = dirY < 0 ? (player.y - mapY) * deltaY : (mapY + 1 - player.y) * deltaY;
+        let side = 0;
+
+        for (let i = 0; i < 80; i++) {
+          if (sideX < sideY) {
+            sideX += deltaX;
+            mapX += stepX;
+            side = 0;
+          } else {
+            sideY += deltaY;
+            mapY += stepY;
+            side = 1;
+          }
+          if (isWall(mapX + .5, mapY + .5)) break;
+        }
+
+        const distance = side === 0
+          ? (mapX - player.x + (1 - stepX) / 2) / (dirX || 1e-8)
+          : (mapY - player.y + (1 - stepY) / 2) / (dirY || 1e-8);
+        const hitCoord = side === 0 ? player.y + distance * dirY : player.x + distance * dirX;
+        return { distance: Math.max(.001, distance), side, texture: hitCoord - Math.floor(hitCoord) };
+      }
+
+      function drawBackground(w, h) {
+        const sky = ctx.createLinearGradient(0, 0, 0, h * .54);
+        sky.addColorStop(0, '#75b4df');
+        sky.addColorStop(1, '#d7edf7');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h * .53);
+
+        ctx.fillStyle = '#d7d9d7';
+        ctx.fillRect(0, h * .53, w, h * .47);
+
+        const horizon = h * .53;
+        ctx.strokeStyle = 'rgba(88,94,91,.23)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 12; i++) {
+          const t = i / 12;
+          const y = horizon + (t * t) * (h - horizon);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        for (let i = -12; i <= 12; i++) {
+          const bottomX = w / 2 + i * w / 8;
+          ctx.beginPath();
+          ctx.moveTo(w / 2 + i * 5, horizon);
+          ctx.lineTo(bottomX, h);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(255,255,255,.72)';
+        for (let i = 0; i < 8; i++) {
+          const x = (i * 211 + 90) % w;
+          const y = 35 + (i * 47) % Math.max(70, horizon - 100);
+          ctx.beginPath();
+          ctx.ellipse(x, y, 60, 18, 0, 0, TAU);
+          ctx.ellipse(x + 38, y + 2, 45, 15, 0, 0, TAU);
+          ctx.ellipse(x - 34, y + 5, 38, 13, 0, 0, TAU);
+          ctx.fill();
+        }
+      }
+
+      function renderWorld() {
+        const w = canvas.width;
+        const h = canvas.height;
+        drawBackground(w, h);
+
+        zBuffer.length = Math.ceil(w / STEP);
+        const halfH = h * .5;
+        const proj = (w / 2) / Math.tan(FOV / 2);
+
+        for (let x = 0, zi = 0; x < w; x += STEP, zi++) {
+          const rayAngle = player.angle + (x / w - .5) * FOV;
+          const ray = castRay(rayAngle);
+          const corrected = ray.distance * Math.cos(rayAngle - player.angle);
+          zBuffer[zi] = corrected;
+          const wallHeight = Math.min(h * 2.2, proj / corrected);
+          const top = halfH - wallHeight * .5;
+          const fog = Math.max(.22, 1 - corrected / 23);
+          const slat = (Math.floor(ray.texture * 22) % 4) === 0;
+          const base = ray.side ? [23, 105, 72] : [31, 126, 86];
+          const factor = fog * (slat ? .55 : 1);
+          ctx.fillStyle = `rgb(${Math.floor(base[0] * factor)},${Math.floor(base[1] * factor)},${Math.floor(base[2] * factor)})`;
+          ctx.fillRect(x, top, STEP + 1, wallHeight);
+
+          const y1 = top + wallHeight * .29;
+          const y2 = top + wallHeight * .66;
+          ctx.fillStyle = `rgba(10,54,36,${.28 + (1 - fog) * .24})`;
+          ctx.fillRect(x, y1, STEP + 1, Math.max(2, wallHeight * .045));
+          ctx.fillRect(x, y2, STEP + 1, Math.max(2, wallHeight * .045));
+        }
+
+        const sprites = [];
+        for (const b of benches) sprites.push({ type: 'bench', x: b.x, y: b.y, scale: b.scale, data: b });
+        for (const npc of npcs) sprites.push({ type: 'npc', x: npc.x, y: npc.y, scale: 1, data: npc });
+        if (missKenny.active) sprites.push({ type: 'npc', x: missKenny.x, y: missKenny.y, scale: 1, data: missKenny });
+
+        sprites.sort((a, b) => ((b.x - player.x) ** 2 + (b.y - player.y) ** 2) - ((a.x - player.x) ** 2 + (a.y - player.y) ** 2));
+        for (const s of sprites) drawSprite(s, w, h, proj);
+      }
+
+      function drawSprite(s, w, h, proj) {
+        const dx = s.x - player.x;
+        const dy = s.y - player.y;
+        const rawDistance = Math.hypot(dx, dy);
+        const angle = normaliseAngle(Math.atan2(dy, dx) - player.angle);
+        if (Math.abs(angle) > FOV * .7) return;
+        const corrected = rawDistance * Math.cos(angle);
+        if (corrected <= .15) return;
+
+        const screenX = w / 2 + Math.tan(angle) * proj;
+        const image = s.type === 'npc' ? makeNpcSprite(s.data) : makeBenchSprite(s.data);
+        const baseHeight = s.type === 'npc' ? 2.15 : 1.05;
+        const spriteH = Math.min(h * 1.8, (proj * baseHeight / corrected) * s.scale);
+        const spriteW = spriteH * (image.width / image.height);
+        const bottom = h * .56 + spriteH * .49;
+        const left = screenX - spriteW / 2;
+        const top = bottom - spriteH;
+
+        const startX = Math.max(0, Math.floor(left));
+        const endX = Math.min(w, Math.ceil(left + spriteW));
+        if (endX <= startX) return;
+
+        ctx.save();
+        for (let sx = startX; sx < endX; sx += STEP) {
+          const zi = Math.max(0, Math.min(zBuffer.length - 1, Math.floor(sx / STEP)));
+          if (corrected < zBuffer[zi] + .12) {
+            const srcX = Math.max(0, Math.min(image.width - 1, Math.floor(((sx - left) / spriteW) * image.width)));
+            ctx.drawImage(image, srcX, 0, 1, image.height, sx, top, STEP + 1, spriteH);
+          }
+        }
+        ctx.restore();
+      }
+
+      function update(dt) {
+        if (state !== 'playing') return;
+
+        let turn = 0;
+        if (keys.ArrowLeft) turn -= 1;
+        if (keys.ArrowRight) turn += 1;
+        player.angle = normaliseAngle(player.angle + turn * dt * 2.2);
+
+        let forward = mobileMove.forward;
+        let strafe = mobileMove.strafe;
+        if (keys.KeyW || keys.ArrowUp) forward += 1;
+        if (keys.KeyS || keys.ArrowDown) forward -= 1;
+        if (keys.KeyA) strafe -= 1;
+        if (keys.KeyD) strafe += 1;
+
+        const moving = forward !== 0 || strafe !== 0;
+        if (moving) {
+          const len = Math.hypot(forward, strafe) || 1;
+          forward /= len;
+          strafe /= len;
+          const moveX = (Math.cos(player.angle) * forward + Math.cos(player.angle + Math.PI / 2) * strafe) * player.speed * dt;
+          const moveY = (Math.sin(player.angle) * forward + Math.sin(player.angle + Math.PI / 2) * strafe) * player.speed * dt;
+          if (!blocked(player.x + moveX, player.y)) player.x += moveX;
+          if (!blocked(player.x, player.y + moveY)) player.y += moveY;
+
+          footstepTimer -= dt;
+          if (footstepTimer <= 0) {
+            playTone(85, .025, 'square', .018);
+            footstepTimer = .34;
+          }
+        }
+
+        nearestNpc = findNearestNpc();
+        if (nearestNpc) {
+          interactPrompt.style.opacity = '1';
+          interactPrompt.textContent = `${isTouchDevice ? 'Tap TALK' : 'Press E'} to talk to ${nearestNpc.name}`;
+          mobileInteract.classList.add('ready');
+          mobileInteract.textContent = 'TALK';
+        } else {
+          interactPrompt.style.opacity = '0';
+          mobileInteract.classList.remove('ready');
+          mobileInteract.textContent = 'TALK';
+        }
+
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) dialogueToast.classList.remove('show');
+        }
+
+        if (missKenny.active) updateMissKenny(dt);
+      }
+
+      function findNearestNpc() {
+        let best = null;
+        let bestDist = 2.25;
+        const all = missKenny.active ? [...npcs, missKenny] : npcs;
+        for (const npc of all) {
+          const dx = npc.x - player.x;
+          const dy = npc.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= bestDist) continue;
+          const diff = Math.abs(normaliseAngle(Math.atan2(dy, dx) - player.angle));
+          if (diff < .52) {
+            best = npc;
+            bestDist = dist;
+          }
+        }
+        return best;
+      }
+
+      function interact() {
+        if (state !== 'playing' || !nearestNpc) return;
+        const npc = nearestNpc;
+        playTone(520, .06, 'sine', .05);
+
+        if (npc.id === 'misskenny') {
+          showDialogue(npc.name, npc.lines[0], 3.2);
+          return;
+        }
+
+        npc.count++;
+        if (npc.id === 'alan') {
+          openAlanConversation();
+        } else {
+          const line = npc.lines[(npc.count - 1) % npc.lines.length];
+          showDialogue(npc.name, line, 3.1);
+          checkSecretSpawn();
+        }
+      }
+
+      function showDialogue(name, text, seconds = 2.8) {
+        dialogueName.textContent = name + ':';
+        dialogueText.textContent = text;
+        dialogueToast.classList.add('show');
+        toastTimer = seconds;
+      }
+
+      function openAlanConversation() {
+        state = 'conversation';
+        if (!isTouchDevice) document.exitPointerLock?.();
+        conversation.style.display = 'flex';
+        const round = alanConversations[alanRound % alanConversations.length];
+        alanLine.innerHTML = `<strong>Alan:</strong> ${round.line}`;
+        choicesEl.innerHTML = '';
+        round.choices.forEach(choice => {
+          const button = document.createElement('button');
+          button.className = 'choiceButton';
+          button.textContent = choice.text;
+          button.addEventListener('click', () => chooseAlan(choice));
+          choicesEl.appendChild(button);
+        });
+      }
+
+      function chooseAlan(choice) {
+        if (choice.type === 'awkward') {
+          conversation.style.display = 'none';
+          triggerLose();
+          return;
+        }
+
+        const gain = choice.type === 'good' ? 20 : 10;
+        love = Math.min(100, love + gain);
+        updateLove();
+        alanRound++;
+        conversation.style.display = 'none';
+        showDialogue('Alan', choice.reply, 3.2);
+        state = 'playing';
+        checkSecretSpawn();
+
+        if (love >= 100) {
+          setTimeout(() => triggerWin(), 850);
+        } else if (!isTouchDevice) {
+          canvas.requestPointerLock?.();
+        }
+      }
+
+      function updateLove() {
+        loveFill.style.width = love + '%';
+        loveValue.textContent = `${love} / 100`;
+      }
+
+      function checkSecretSpawn() {
+        if (missKennySpawned) return;
+        if (npcs.every(npc => npc.count >= 3)) {
+          missKennySpawned = true;
+          missKenny.active = true;
+          const behind = player.angle + Math.PI;
+          missKenny.x = Math.max(1.6, Math.min(MAP_W - 1.6, player.x + Math.cos(behind) * 3.2));
+          missKenny.y = Math.max(1.6, Math.min(MAP_H - 1.6, player.y + Math.sin(behind) * 3.2));
+          missKennyTalkTimer = 1.2;
+          playTone(300, .09, 'triangle', .035);
+          setTimeout(() => playTone(460, .11, 'triangle', .03), 90);
+        }
+      }
+
+      function updateMissKenny(dt) {
+        const dx = player.x - missKenny.x;
+        const dy = player.y - missKenny.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1.45) {
+          const speed = Math.min(2.35, .85 + dist * .18);
+          const nx = missKenny.x + dx / dist * speed * dt;
+          const ny = missKenny.y + dy / dist * speed * dt;
+          if (!isWall(nx, missKenny.y)) missKenny.x = nx;
+          if (!isWall(missKenny.x, ny)) missKenny.y = ny;
+        }
+
+        missKennyTalkTimer -= dt;
+        if (missKennyTalkTimer <= 0) {
+          if (dist < 5.5) showDialogue('Miss Kenny', 'Right guys, what are ya doin.', 2.6);
+          missKennyTalkTimer = 5.5 + Math.random() * 2.5;
+        }
+      }
+
+      function triggerLose() {
+        state = 'ending';
+        gunSilhouette.classList.add('show');
+        setTimeout(() => {
+          playGunshot();
+          flash.style.transition = 'none';
+          flash.style.opacity = '1';
+          setTimeout(() => {
+            flash.style.transition = 'opacity .6s';
+            flash.style.opacity = '0';
+            gunSilhouette.classList.remove('show');
+            showEnd(false);
+          }, 95);
+        }, 300);
+      }
+
+      function triggerWin() {
+        if (state === 'ending') return;
+        state = 'ending';
+        if (!isTouchDevice) document.exitPointerLock?.();
+        playTone(523, .12, 'triangle', .06);
+        setTimeout(() => playTone(659, .14, 'triangle', .06), 120);
+        setTimeout(() => playTone(784, .25, 'triangle', .06), 260);
+        showEnd(true);
+      }
+
+      function showEnd(won) {
+        if (!isTouchDevice) document.exitPointerLock?.();
+        endScreen.className = `screen ${won ? 'win' : 'lose'}`;
+        endScreen.style.display = 'grid';
+        endIcon.textContent = won ? '💚' : '💥';
+        endTitle.textContent = won ? 'Love meter complete!' : 'That got awkward.';
+        endText.textContent = won
+          ? 'Alan thinks Jessica is brilliant. You reached 100 love and won the game.'
+          : 'Alan pulled out a gun, the screen cut to red, and Jessica’s school-yard adventure ended immediately.';
+      }
+
+      function resetGame() {
+        player.x = 12;
+        player.y = 14.2;
+        player.angle = -Math.PI / 2;
+        love = 0;
+        alanRound = 0;
+        updateLove();
+        npcs.forEach(n => n.count = 0);
+        missKenny.active = false;
+        missKennySpawned = false;
+        toastTimer = 0;
+        dialogueToast.classList.remove('show');
+        endScreen.style.display = 'none';
+        pauseScreen.style.display = 'none';
+        conversation.style.display = 'none';
+        gunSilhouette.classList.remove('show');
+        state = 'playing';
+        hud.style.display = 'block';
+        if (!isTouchDevice) canvas.requestPointerLock?.();
+        mobileControls.classList.toggle('active', isTouchDevice);
+        updateOrientationNotice();
+      }
+
+      function startGame() {
+        initAudio();
+        menu.style.display = 'none';
+        hud.style.display = 'block';
+        state = 'playing';
+        mobileControls.classList.toggle('active', isTouchDevice);
+        updateOrientationNotice();
+        if (!isTouchDevice) canvas.requestPointerLock?.();
+      }
+
+      function pauseGame() {
+        if (state !== 'playing') return;
+        state = 'paused';
+        resetJoystick();
+        pauseScreen.style.display = 'grid';
+        updateOrientationNotice();
+      }
+
+      function resumeGame() {
+        if (state !== 'paused') return;
+        pauseScreen.style.display = 'none';
+        state = 'playing';
+        mobileControls.classList.toggle('active', isTouchDevice);
+        updateOrientationNotice();
+        if (!isTouchDevice) canvas.requestPointerLock?.();
+      }
+
+      function initAudio() {
+        if (!audioContext) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) audioContext = new AudioCtx();
+        }
+        audioContext?.resume?.();
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = .04) {
+        if (!audioContext) return;
+        const now = audioContext.currentTime;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+        osc.connect(gain).connect(audioContext.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function playGunshot() {
+        if (!audioContext) return;
+        const now = audioContext.currentTime;
+        const length = Math.floor(audioContext.sampleRate * .28);
+        const buffer = audioContext.createBuffer(1, length, audioContext.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
+        }
+        const src = audioContext.createBufferSource();
+        const gain = audioContext.createGain();
+        gain.gain.setValueAtTime(.7, now);
+        gain.gain.exponentialRampToValueAtTime(.001, now + .28);
+        src.buffer = buffer;
+        src.connect(gain).connect(audioContext.destination);
+        src.start(now);
+      }
+
+
+      function resetJoystick() {
+        joystickPointer = null;
+        mobileMove.forward = 0;
+        mobileMove.strafe = 0;
+        joystickKnob.style.transform = 'translate(-50%, -50%)';
+      }
+
+      function updateJoystick(clientX, clientY) {
+        const rect = joystickBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const max = rect.width * .31;
+        const distance = Math.hypot(dx, dy);
+        if (distance > max) {
+          dx = dx / distance * max;
+          dy = dy / distance * max;
+        }
+        joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        mobileMove.strafe = dx / max;
+        mobileMove.forward = -dy / max;
+        if (Math.abs(mobileMove.strafe) < .12) mobileMove.strafe = 0;
+        if (Math.abs(mobileMove.forward) < .12) mobileMove.forward = 0;
+      }
+
+      joystickBase.addEventListener('pointerdown', e => {
+        if (!isTouchDevice || state !== 'playing') return;
+        e.preventDefault();
+        joystickPointer = e.pointerId;
+        joystickBase.setPointerCapture?.(e.pointerId);
+        updateJoystick(e.clientX, e.clientY);
+      });
+      joystickBase.addEventListener('pointermove', e => {
+        if (e.pointerId === joystickPointer) updateJoystick(e.clientX, e.clientY);
+      });
+      joystickBase.addEventListener('pointerup', e => { if (e.pointerId === joystickPointer) resetJoystick(); });
+      joystickBase.addEventListener('pointercancel', e => { if (e.pointerId === joystickPointer) resetJoystick(); });
+
+      lookZone.addEventListener('pointerdown', e => {
+        if (!isTouchDevice || state !== 'playing') return;
+        e.preventDefault();
+        lookPointer = e.pointerId;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        lookZone.setPointerCapture?.(e.pointerId);
+      });
+      lookZone.addEventListener('pointermove', e => {
+        if (e.pointerId !== lookPointer || state !== 'playing') return;
+        const dx = e.clientX - lookLastX;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        player.angle = normaliseAngle(player.angle + dx * .0062);
+      });
+      const stopLook = e => { if (e.pointerId === lookPointer) lookPointer = null; };
+      lookZone.addEventListener('pointerup', stopLook);
+      lookZone.addEventListener('pointercancel', stopLook);
+
+      mobileInteract.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        initAudio();
+        interact();
+      });
+      mobilePause.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        pauseGame();
+      });
+
+      document.getElementById('startBtn').addEventListener('click', startGame);
+      document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+      document.getElementById('restartBtn').addEventListener('click', resetGame);
+      document.getElementById('pauseRestartBtn').addEventListener('click', resetGame);
+
+      canvas.addEventListener('click', () => {
+        initAudio();
+        if (!isTouchDevice && state === 'playing' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+      });
+
+      document.addEventListener('pointerlockchange', () => {
+        if (!isTouchDevice && document.pointerLockElement !== canvas && state === 'playing') pauseGame();
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (state === 'playing' && document.pointerLockElement === canvas) {
+          player.angle = normaliseAngle(player.angle + e.movementX * .0024);
+        }
+      });
+
+      document.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'KeyE' && !e.repeat) interact();
+        if (e.code === 'Escape' && state === 'paused') resumeGame();
+      });
+      document.addEventListener('keyup', e => keys[e.code] = false);
+      window.addEventListener('blur', () => {
+        Object.keys(keys).forEach(k => keys[k] = false);
+        resetJoystick();
+      });
+      document.addEventListener('contextmenu', e => e.preventDefault());
+      document.addEventListener('gesturestart', e => e.preventDefault?.());
+
+      function loop(now) {
+        const dt = Math.min(.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        renderWorld();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
